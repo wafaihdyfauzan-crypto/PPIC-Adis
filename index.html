@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PPIC System v3 - PT. Adis Dimension Footwear</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="font-sans antialiased">
+<header class="bg-slate-900 text-white border-b-4 border-blue-600">
+ <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+  <div>
+   <div class="flex flex-wrap items-center gap-2"><span class="bg-blue-600 text-xs font-bold px-2.5 py-0.5 rounded uppercase">PPIC v3</span><span class="bg-amber-400 text-slate-900 text-xs font-semibold px-2 py-0.5 rounded">Data Simulasi</span><h1 class="text-xl font-bold">PT. Adis Dimension Footwear</h1></div>
+   <p class="text-xs text-slate-300 mt-1">Produksi, BOM, MRP & Monitoring Stok</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+   <button onclick="exportCSV('prod')" class="text-xs bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded-md">Export Produksi</button>
+   <button onclick="exportCSV('inv')" class="text-xs bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded-md">Export Stok</button>
+   <button onclick="resetData()" class="text-xs bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-md border border-slate-600">Reset Data</button>
+  </div>
+ </div>
+</header>
+<div id="disclaimer" role="note" class="bg-amber-50 border-b border-amber-300 text-amber-900"><div class="max-w-7xl mx-auto px-4 py-2 flex items-start gap-3 text-xs sm:text-sm"><p class="flex-1"><b>Catatan:</b> Halaman ini adalah proyek tugas/studi kasus. Seluruh data (produksi, stok, BOM, supplier, buyer, PO) adalah fiktif dan hanya untuk simulasi. Tidak berafiliasi dengan, dan bukan data resmi dari, PT. Adis Dimension Footwear.</p><button type="button" onclick="document.getElementById('disclaimer').remove()" class="shrink-0 text-amber-900 hover:bg-amber-100 rounded px-2 py-0.5 text-lg leading-none" aria-label="Tutup catatan">&times;</button></div></div>
+
+<main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+ <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+  <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-600 uppercase">Target</p><p id="k-target" class="text-xl font-bold mt-1"></p><p id="k-scope" class="text-xs text-slate-600 mt-1"></p></div>
+  <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-600 uppercase">Output Aktual</p><p id="k-aktual" class="text-xl font-bold text-blue-600 mt-1"></p><p id="k-sel" class="text-xs text-slate-600 mt-1"></p></div>
+  <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-600 uppercase">Efisiensi</p><p id="k-eff" class="text-xl font-bold text-emerald-600 mt-1"></p><p class="text-xs text-slate-600 mt-1">Aktual / Target</p></div>
+  <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-600 uppercase">RFT Rate</p><p id="k-rft" class="text-xl font-bold text-indigo-600 mt-1"></p><p id="k-bg" class="text-xs text-slate-600 mt-1"></p></div>
+  <div class="bg-white p-4 rounded-xl border border-slate-200 col-span-2 lg:col-span-1"><p class="text-xs text-slate-600 uppercase">Stok Kritis</p><p id="k-krit" class="text-xl font-bold text-rose-600 mt-1"></p><p class="text-xs text-slate-600 mt-1">Di bawah safety stock</p></div>
+ </section>
+
+ <section class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap gap-3 items-end text-sm">
+  <div><label for="f-dept" class="block text-xs text-slate-600 mb-1">Departemen</label>
+   <select id="f-dept" class="border border-slate-300 rounded-lg px-3 py-2"><option value="ALL">Semua (KPI = output akhir Assembly)</option><option>Rubber</option><option>Phylon</option><option>Cutting</option><option>Stockfit</option><option>Assembly</option></select></div>
+  <div><label for="f-from" class="block text-xs text-slate-600 mb-1">Dari tanggal</label><input id="f-from" type="date" class="border border-slate-300 rounded-lg px-3 py-2"></div>
+  <div><label for="f-to" class="block text-xs text-slate-600 mb-1">Sampai</label><input id="f-to" type="date" class="border border-slate-300 rounded-lg px-3 py-2"></div>
+  <button onclick="clearFilter()" class="text-xs border border-slate-300 rounded-lg px-3 py-2 hover:bg-slate-50">Bersihkan filter</button>
+ </section>
+
+ <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="bg-white p-6 rounded-xl border border-slate-200">
+   <h2 class="font-semibold mb-4">Input Laporan Shift</h2>
+   <form id="fp" class="space-y-3 text-sm" novalidate>
+    <div class="grid grid-cols-2 gap-3">
+     <div><label for="i-tgl" class="block text-slate-600 mb-1">Tanggal</label><input type="date" id="i-tgl" class="w-full border border-slate-300 rounded-lg px-3 py-2"></div>
+     <div><label for="i-shift" class="block text-slate-600 mb-1">Shift</label><select id="i-shift" class="w-full border border-slate-300 rounded-lg px-3 py-2"><option>Shift 1 (Pagi)</option><option>Shift 2 (Sore)</option></select></div>
+    </div>
+    <div><label for="i-lini" class="block text-slate-600 mb-1">Departemen / Line</label><select id="i-lini" class="w-full border border-slate-300 rounded-lg px-3 py-2"></select></div>
+    <div><label for="i-model" class="block text-slate-600 mb-1">Article</label><select id="i-model" class="w-full border border-slate-300 rounded-lg px-3 py-2"></select></div>
+    <div class="grid grid-cols-3 gap-2">
+     <div><label for="i-target" class="block text-slate-600 mb-1 text-xs">Target</label><input type="number" id="i-target" value="1500" min="1" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+     <div><label for="i-aktual" class="block text-slate-600 mb-1 text-xs">Aktual</label><input type="number" id="i-aktual" value="1490" min="0" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+     <div><label for="i-rej" class="block text-slate-600 mb-1 text-xs">B-Grade</label><input type="number" id="i-rej" value="8" min="0" class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></div>
+    </div>
+    <div><label for="i-alasan" class="block text-slate-600 mb-1">Penyebab shortfall <span class="text-xs text-slate-500">(wajib jika aktual &lt; target)</span></label>
+     <select id="i-alasan" class="w-full border border-slate-300 rounded-lg px-3 py-2"><option value="">-</option><option>Mesin rusak</option><option>Material telat</option><option>Kekurangan manpower</option><option>Changeover / setting</option><option>Masalah kualitas</option><option>Lainnya</option></select></div>
+    <p id="i-err" class="text-xs text-rose-600 hidden" role="alert"></p>
+    <p class="text-xs text-slate-600">Laporan Assembly otomatis mengurangi stok sesuai BOM article.</p>
+    <button id="i-submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg">Simpan Laporan</button>
+    <button type="button" id="i-cancel" onclick="cancelEdit()" class="hidden w-full border border-slate-300 text-slate-700 py-2 rounded-lg text-sm">Batal edit</button>
+   </form>
+  </div>
+  <div class="bg-white p-6 rounded-xl border border-slate-200 lg:col-span-2">
+   <h2 id="c-title" class="font-semibold"></h2>
+   <p id="c-sub" class="text-xs text-slate-600 mb-3"></p>
+   <div class="relative h-80"><canvas id="chart"></canvas></div>
+  </div>
+ </section>
+
+ <section class="bg-white p-6 rounded-xl border border-slate-200 overflow-x-auto">
+  <div class="mb-6 pb-6 border-b border-slate-200 min-w-[320px]"><h2 class="font-semibold">Pareto Penyebab Shortfall</h2><p id="pa-sub" class="text-xs text-slate-600 mb-3"></p><div id="pa-wrap" class="relative h-72"><canvas id="pareto"></canvas></div><p id="pa-none" class="hidden text-sm text-slate-600">Tidak ada shortfall pada filter ini.</p><p class="text-xs text-slate-600 mt-2">Shortfall = target &minus; aktual pada laporan yang di bawah target (line berstatus Pairs; Banbury/Kg tidak ikut). Ikut filter departemen dan tanggal.</p></div>
+  <h2 class="font-semibold mb-1">Log Produksi</h2>
+  <p id="log-count" class="text-xs text-slate-600 mb-3"></p>
+  <table class="w-full text-left text-sm min-w-[860px]">
+   <thead><tr class="border-b text-slate-600 text-xs uppercase bg-slate-50"><th class="p-2">Tanggal</th><th class="p-2">Shift</th><th class="p-2">Line</th><th class="p-2">Article</th><th class="p-2">Target</th><th class="p-2">Aktual</th><th class="p-2">B-Grade</th><th class="p-2">Eff.</th><th class="p-2">RFT</th><th class="p-2">Penyebab</th><th class="p-2"></th></tr></thead>
+   <tbody id="t-prod" class="divide-y divide-slate-100"></tbody>
+  </table>
+ </section>
+
+ <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="bg-white p-6 rounded-xl border border-slate-200 lg:col-span-2 overflow-x-auto">
+   <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+    <div><h2 class="font-semibold">Monitoring Stok & Rekomendasi Reorder</h2><p class="text-xs text-slate-600">Pemakaian harian dari output Assembly &times; BOM. ROP = pemakaian/hari &times; lead time + safety stock. Saran qty = kebutuhan (lead time + 14 hari) + safety stock &minus; stok. Lead time bisa diubah langsung di tabel.</p><p id="inv-sum" class="text-xs font-semibold text-amber-800 mt-1"></p></div>
+    <select id="f-kat" aria-label="Filter kategori" class="text-xs border border-slate-300 rounded-lg px-3 py-2"><option value="ALL">Semua kategori</option></select>
+   </div>
+   <table class="w-full text-left text-sm min-w-[1000px]">
+    <thead><tr class="border-b text-slate-600 text-xs uppercase bg-slate-50"><th class="p-2">Kode</th><th class="p-2">Material</th><th class="p-2">Stok</th><th class="p-2">Safety</th><th class="p-2">Lead time</th><th class="p-2">Cover</th><th class="p-2">ROP</th><th class="p-2">Order sebelum</th><th class="p-2">Status</th><th class="p-2">Saran Qty</th></tr></thead>
+    <tbody id="t-inv" class="divide-y divide-slate-100"></tbody>
+   </table>
+  </div>
+  <div class="space-y-6">
+   <div class="bg-white p-6 rounded-xl border border-slate-200">
+    <h2 class="font-semibold mb-3">Barang Masuk / Keluar</h2>
+    <form id="fm" class="space-y-2 text-sm" novalidate>
+     <label for="m-kode" class="sr-only">Material</label><select id="m-kode" class="w-full border border-slate-300 rounded-lg px-3 py-2"></select>
+     <div class="grid grid-cols-2 gap-2">
+      <label for="m-tipe" class="sr-only">Tipe</label><select id="m-tipe" class="border border-slate-300 rounded-lg px-3 py-2"><option value="IN">Masuk (+)</option><option value="OUT">Keluar (-)</option></select>
+      <label for="m-qty" class="sr-only">Jumlah</label><input id="m-qty" type="number" min="0.01" step="any" placeholder="Jumlah" class="border border-slate-300 rounded-lg px-3 py-2">
+     </div>
+     <label for="m-ket" class="sr-only">Keterangan</label><input id="m-ket" maxlength="60" placeholder="Keterangan (PO/GR/dll)" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+     <p id="m-err" class="text-xs text-rose-600 hidden" role="alert"></p>
+     <button class="w-full bg-slate-800 hover:bg-slate-700 text-white py-2 rounded-lg">Catat Mutasi</button>
+    </form>
+    <ul id="t-mov" class="mt-3 text-xs text-slate-600 space-y-1"></ul>
+   </div>
+   <div class="bg-white p-6 rounded-xl border border-slate-200">
+    <h2 class="font-semibold mb-1">Simulasi MRP</h2>
+    <p class="text-xs text-slate-600 mb-3">Kebutuhan material untuk rencana produksi.</p>
+    <div class="grid grid-cols-2 gap-2 text-sm">
+     <label for="r-model" class="sr-only">Article</label><select id="r-model" class="border border-slate-300 rounded-lg px-2 py-2"></select>
+     <label for="r-qty" class="sr-only">Qty pairs</label><input id="r-qty" type="number" min="1" value="10000" class="border border-slate-300 rounded-lg px-2 py-2">
+    </div>
+    <ul id="t-mrp" class="mt-3 text-xs space-y-1"></ul>
+   </div>
+  </div>
+ </section>
+ <section class="bg-white p-6 rounded-xl border border-slate-200 overflow-x-auto">
+  <h2 class="font-semibold">Master Production Schedule (PO Buyer)</h2>
+  <p class="text-xs text-slate-600 mb-3">Progress = output Assembly per article sejak PO dibuat, dialokasikan berurutan menurut due date. "Berisiko" bila kebutuhan per hari melebihi rata-rata kapasitas Assembly, atau ada material kurang yang lead time-nya lebih panjang dari sisa hari ke due date ("tidak sempat"). Cek material dialokasikan berurutan menurut due date: PO paling awal mengambil stok lebih dulu, lalu pesanan supplier yang tiba sebelum due date PO itu. Sisanya menjadi kekurangan untuk PO berikutnya.</p>
+  <form id="fpo" class="grid grid-cols-2 md:grid-cols-6 gap-2 text-sm mb-1" novalidate>
+   <label for="po-no" class="sr-only">No. PO</label><input id="po-no" maxlength="20" placeholder="No. PO" class="border border-slate-300 rounded-lg px-3 py-2">
+   <label for="po-buyer" class="sr-only">Buyer</label><input id="po-buyer" maxlength="40" placeholder="Buyer" class="border border-slate-300 rounded-lg px-3 py-2">
+   <label for="po-model" class="sr-only">Article</label><select id="po-model" class="border border-slate-300 rounded-lg px-2 py-2"></select>
+   <label for="po-qty" class="sr-only">Qty pairs</label><input id="po-qty" type="number" min="1" placeholder="Qty (pairs)" class="border border-slate-300 rounded-lg px-3 py-2">
+   <label for="po-due" class="sr-only">Due date</label><input id="po-due" type="date" class="border border-slate-300 rounded-lg px-3 py-2">
+   <button class="bg-slate-800 hover:bg-slate-700 text-white rounded-lg py-2">Tambah PO</button>
+  </form>
+  <p id="po-err" class="text-xs text-rose-600 hidden mb-2" role="alert"></p>
+  <table class="w-full text-left text-sm min-w-[900px] mt-2">
+   <thead><tr class="border-b text-slate-600 text-xs uppercase bg-slate-50"><th class="p-2">PO</th><th class="p-2">Buyer</th><th class="p-2">Article</th><th class="p-2">Qty</th><th class="p-2">Progress</th><th class="p-2">Due</th><th class="p-2">Perlu/hari</th><th class="p-2">Material</th><th class="p-2">Status</th><th class="p-2"></th></tr></thead>
+   <tbody id="t-po" class="divide-y divide-slate-100"></tbody>
+  </table>
+  <p id="po-cap" class="text-xs text-slate-600 mt-2"></p>
+ </section>
+ <section class="bg-white p-6 rounded-xl border border-slate-200 overflow-x-auto">
+  <h2 class="font-semibold">Pesanan Supplier (In-Transit)</h2>
+  <p class="text-xs text-slate-600 mb-3">Pesanan terbuka dihitung sebagai stok proyeksi pada reorder point, dan pada cek material PO jika tiba sebelum due date. Isi qty yang datang lalu klik "Terima" (bisa parsial) untuk menambah stok otomatis. ETA terisi otomatis dari lead time.</p>
+  <form id="fso" class="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm mb-1" novalidate>
+   <label for="so-no" class="sr-only">No. PO supplier</label><input id="so-no" maxlength="20" placeholder="No. PO supplier" class="border border-slate-300 rounded-lg px-3 py-2">
+   <label for="so-kode" class="sr-only">Material</label><select id="so-kode" class="border border-slate-300 rounded-lg px-2 py-2"></select>
+   <label for="so-qty" class="sr-only">Qty</label><input id="so-qty" type="number" min="0.01" step="any" placeholder="Qty" class="border border-slate-300 rounded-lg px-3 py-2">
+   <label for="so-eta" class="sr-only">ETA</label><input id="so-eta" type="date" class="border border-slate-300 rounded-lg px-3 py-2">
+   <button class="bg-slate-800 hover:bg-slate-700 text-white rounded-lg py-2">Catat Pesanan</button>
+  </form>
+  <p id="so-err" class="text-xs text-rose-600 hidden mb-2" role="alert"></p>
+  <table class="w-full text-left text-sm min-w-[800px] mt-2">
+   <thead><tr class="border-b text-slate-600 text-xs uppercase bg-slate-50"><th class="p-2">No. PO</th><th class="p-2">Material</th><th class="p-2">Qty</th><th class="p-2">ETA</th><th class="p-2">Supplier</th><th class="p-2">Status</th><th class="p-2"></th></tr></thead>
+   <tbody id="t-so" class="divide-y divide-slate-100"></tbody>
+  </table>
+ </section>
+</main>
+<footer class="text-center text-xs text-slate-600 py-6 px-4 space-y-1"><p>Proyek portofolio sistem informasi PPIC &amp; Produksi. Seluruh data pada dashboard ini adalah data simulasi untuk studi kasus, bukan data resmi PT. Adis Dimension Footwear. Data tersimpan di browser (localStorage).</p><p class="font-semibold text-slate-700">Dibuat oleh Wafa Ihdy Fauzan &middot; <a href="mailto:Wafaihdyfauzan@gmail.com" class="underline">Wafaihdyfauzan@gmail.com</a> &middot; &copy; 2026</p></footer>
+
+<script src="app.js"></script>
+</body>
+</html>
