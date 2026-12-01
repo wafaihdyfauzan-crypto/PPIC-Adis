@@ -1,0 +1,6 @@
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:#f8fafc;color:#1e293b}
+input,select,textarea{background-color:#fff!important;color:#0f172a!important;border-color:#94a3b8!important;color-scheme:light}
+input::placeholder{color:#64748b!important;opacity:1}
+option{background-color:#fff;color:#0f172a}
+input:focus,select:focus{outline:2px solid #2563eb;outline-offset:1px}
